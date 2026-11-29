@@ -46,6 +46,7 @@ Time bounds are inclusive and require a timezone. Timeline output is JSON Lines,
 - The timeline starts when the watcher runs. It does not backfill changes or establish an initial baseline. Observation times reflect when Watchtigate processed an event.
 - Files deleted or rewritten before the watcher can read them may have no captured hash or snapshot. OS event delivery may coalesce events, and one operation may generate several events, including parent directory changes.
 - Filename matches are leads for manual review. Both names are evaluated on a move.
+- Moves across separately watched roots may appear as a deletion and a creation, depending on the OS watcher.
 - Text snapshots are disabled by default and may contain sensitive data when enabled. Restrict access to the database. Storage grows as events accumulate, and a per-file snapshot limit does not cap total storage.
 
 ## Contributing

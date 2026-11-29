@@ -1,60 +1,77 @@
 # Watchtigate
 
-Watchtigate is a Python CLI for monitoring changes across multiple directories and investigating them through a local timeline. It records filesystem events in SQLite, flags configurable filename patterns, and optionally saves small text versions for diffs.
+Watchtigate is a Python CLI for monitoring multiple directories and investigating file and folder changes over time. It records events in SQLite, flags names that match configurable patterns, and can save text snapshots for line-by-line diffs.
 
 ## Install
 
-Requires Python 3.10 or newer. Run from a checkout of this repository.
+Requires Python 3.10 or newer. Run these commands from the repository root.
+
+**Linux and macOS**
 
 ```sh
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
 watchtigate --help
 ```
 
-In Windows PowerShell, activate with `.\.venv\Scripts\Activate.ps1` or run the CLI directly as `.\.venv\Scripts\watchtigate.exe`.
+**Windows PowerShell**
 
-## Monitor directories
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install .
+watchtigate --help
+```
+
+## Quick start
+
+Start a recursive watch on two existing directories. Replace `./site` and `./configs` with the paths you want to monitor.
 
 ```sh
 watchtigate watch ./site ./configs
 ```
 
-Directories must already exist. Watching is recursive. Press Ctrl+C to stop. By default, the agent flags basenames containing `hacked` or `bejak`, ignoring case. Supply repeatable shell-quoted globs to replace the defaults.
+Watchtigate records file and folder creation, modification, moves, and deletion. It flags names containing `hacked` or `bejak` regardless of case. Press **Ctrl+C** to stop.
+
+Open a second terminal with the same virtual environment active and query the timeline.
 
 ```sh
-watchtigate watch ./site ./configs --pattern '*hacked*' --pattern '*bejak*' --pattern '*.pdf.exe' --snapshot-bytes 65536
+watchtigate timeline --limit 20
+watchtigate timeline --flagged --path settings
+watchtigate timeline --since '2026-11-30T01:00:00+07:00' --until '2026-11-30T03:00:00+07:00'
 ```
 
-The database defaults to `~/.watchtigate/events.sqlite3`. To choose another database, put `--db PATH` before the subcommand on **every** invocation. Keep the database outside watched roots.
+The timeline returns JSON Lines, newest first. Each row includes an event ID, observation time in UTC, event type, path, and any matching patterns. Move events include the destination. A SHA-256 hash is included when Watchtigate can read the file. Time filters are inclusive and require a timezone. The path filter matches a literal substring in either event path.
 
-## Investigate an incident
+## Customize monitoring
 
-Run queries in a second terminal or after stopping the watcher.
+Pass `--pattern` once per glob to replace the default name patterns. Quote each glob so the shell passes it to Watchtigate. Patterns apply to file and folder basenames, including both names on a move.
 
 ```sh
-watchtigate timeline --since '2026-11-30T01:00:00+07:00' --until '2026-11-30T03:00:00+07:00'
-watchtigate timeline --path /site/ --flagged --limit 25
+watchtigate watch ./site ./configs --pattern '*hacked*' --pattern '*bejak*' --pattern '*.pdf.exe'
+```
+
+Enable snapshots to keep UTF-8 file versions up to a chosen size. The following example sets a 64 KiB limit per version.
+
+```sh
+watchtigate watch ./site ./configs --snapshot-bytes 65536
 watchtigate diff 12 19
 ```
 
-Time bounds are inclusive and require a timezone. Timeline output is JSON Lines, newest first, with event IDs, UTC observation time, source and optional destination, matched patterns, and SHA-256 when available. The diff command compares the two saved text snapshots selected by their event IDs.
+Run `diff` in a second terminal or after stopping the watcher. Replace `12` and `19` with timeline event IDs for two events with saved snapshots, in before-and-after order.
 
-## Scope and data handling
+## Storage and event coverage
 
-- The timeline starts when the watcher runs. It does not backfill changes or establish an initial baseline. Observation times reflect when Watchtigate processed an event.
-- Files deleted or rewritten before the watcher can read them may have no captured hash or snapshot. OS event delivery may coalesce events, and one operation may generate several events, including parent directory changes.
-- Filename matches are leads for manual review. Both names are evaluated on a move.
-- Moves across separately watched roots may appear as a deletion and a creation, depending on the OS watcher.
-- Text snapshots are disabled by default and may contain sensitive data when enabled. Restrict access to the database. Storage grows as events accumulate, and a per-file snapshot limit does not cap total storage.
+- The database defaults to `~/.watchtigate/events.sqlite3`. Keep it outside watched directories. To use a different location, put `--db PATH` before the subcommand on each invocation.
+- The timeline covers events observed while the watcher is running. Observation times reflect when Watchtigate processed each event. One filesystem operation can generate multiple events, and moves between separately watched roots can appear as a deletion and a creation.
+- Hashes and snapshots depend on the file still being readable when Watchtigate processes the event. Treat a filename match as a lead for review.
+- Snapshots are disabled by default. If enabled, restrict access to the database because it may contain sensitive text. The per-version size limit allows the database to grow as events accumulate.
 
 ## Contributing
 
-Describe the expected behavior and include a reproducible example when reporting a bug. For pull requests, include the commands used to verify your changes.
-
-The original `script.py` remains available for its original logging workflow.
+For bug reports, include the operating system, Python version, the command you ran, and steps to reproduce the behavior. For pull requests, include how you verified the change.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+[MIT](LICENSE).
